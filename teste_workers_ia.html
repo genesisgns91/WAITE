@@ -61,42 +61,75 @@
 
 <textarea id="prompt">Olá! Responda apenas: Worker funcionando corretamente.</textarea>
 
-<div class="botoes">
-    <button onclick="testarWorker('astro-gns-proxy')">Testar astro-gns-proxy</button>
-    <button onclick="testarWorker('shiny-sky-21dd')">Testar shiny-sky-21dd</button>
-    <button onclick="testarWorker('astro2')">Testar astro2</button>
-    <button onclick="testarWorker('interno')">Testar interno</button>
-    <button onclick="testarWorker('forzion-gpt-proxy')">Testar forzion-gpt-proxy</button>
-    <button onclick="testarWorker('mamoot-gpt-proxy')">Testar mamoot-gpt-proxy</button>
-    <button onclick="testarWorker('certificados-groq-proxy')">Testar certificados-gpt-proxy</button>
-    <button onclick="testarWorker('gns91-groq-proxy')">Testar gns91-gpt-proxy</button>
-    <button onclick="testarWorker('stok2-groq')">Testar stock2-groq</button>
-    <button onclick="testarWorker('almatie-groq')">Testar almatie-groq</button>
-    <button onclick="testarWorker('gecamaite-groq')">Testar gecamaite-groq</button>
-    <button onclick="testarWorker('xiicarina-groq')">Testar xiicarina-groq</button>
-     <button onclick="testarWorker('flow-groq')">Testar flow-groq</button>
-</div>
+<div class="botoes" id="botoes"></div>
+<button id="btnTodos" style="width:100%;margin-bottom:20px;background:#5a3fa0" onclick="testarTodos()">Testar todos (na ordem usada pelo app)</button>
 
 <div id="resultado">
     <div class="status">Escolha um Worker para testar.</div>
 </div>
 
 <script>
+// Mesma lista e mesma ordem de ia.js (WORKERS_IA).
 const WORKERS = {
     "certificados-groq-proxy": "https://certificados-groq-proxy.genesisgns.workers.dev/",
     "gns91-groq-proxy": "https://gns91-groq-proxy.genesisgns.workers.dev/",
     "forzion-gpt-proxy": "https://forzion-gpt-proxy.genesisgns.workers.dev/",
     "mamoot-gpt-proxy": "https://mamoot-gpt-proxy.genesisgns.workers.dev/",
-    "astro-gns-proxy": "https://astro-gns-proxy.genesisgns.workers.dev/",
-    "shiny-sky-21dd": "https://shiny-sky-21dd.genesisgns.workers.dev/",
-    "astro2": "https://astro2.genesisgns.workers.dev/",
-    "interno": "https://interno.genesisgns.workers.dev/",
-    "stok2-groq": "https://groq-stock2.almatie-stock2.workers.dev/",
+    "groq-stock2": "https://groq-stock2.almatie-stock2.workers.dev/",
     "almatie-groq": "https://almatie-groq.almatie-stock.workers.dev/",
-    "gecamaite-groq":"https://gecamaite.genesisgns.workers.dev/",
-    "xiicarina-groq":"https://xiicarina-groq.almatie-stock.workers.dev/",
-    "flow-groq":"https://flow-groq.almatie-stock.workers.dev/"
+    "gecamaite": "https://gecamaite.genesisgns.workers.dev/",
+    "astro-gns-proxy": "https://astro-gns-proxy.genesisgns.workers.dev/",
+    "astro2": "https://astro2.genesisgns.workers.dev/",
+    "shiny-sky-21dd": "https://shiny-sky-21dd.genesisgns.workers.dev/",
+    "xiicarina-groq": "https://xiicarina-groq.almatie-stock.workers.dev/",
+    "flow-groq": "https://flow-groq.almatie-stock.workers.dev/"
 };
+
+document.getElementById("botoes").innerHTML = Object.keys(WORKERS)
+    .map(nome => `<button onclick="testarWorker('${nome}')">Testar ${nome}</button>`).join("");
+
+// Testa todas as Workers, uma por vez, e mostra se a resposta veio inteira
+// (terminando numa frase concluída) — útil para achar Workers que cortam o texto.
+async function testarTodos() {
+    const prompt = document.getElementById("prompt").value.trim();
+    const resultado = document.getElementById("resultado");
+    const botoes = document.querySelectorAll("button");
+    if (!prompt) {
+        resultado.innerHTML = '<div class="status erro">Digite uma mensagem para testar.</div>';
+        return;
+    }
+    botoes.forEach(btn => btn.disabled = true);
+    const linhas = [];
+    const render = () => {
+        resultado.innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:14px">
+            <tr><th align="left">Worker</th><th>HTTP</th><th>Tempo</th><th>Palavras</th><th>Completa?</th></tr>
+            ${linhas.join("")}</table>`;
+    };
+    for (const [nome, url] of Object.entries(WORKERS)) {
+        const inicio = performance.now();
+        let http = "—", palavras = "—", completa = "—", cor = "erro";
+        try {
+            const r = await fetch(url, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt }) });
+            http = r.status;
+            const d = await r.json().catch(() => null);
+            const txt = (d && typeof d.resposta === "string") ? d.resposta.trim() : "";
+            if (r.ok && txt) {
+                palavras = txt.split(/\s+/).length;
+                const ok = /[.!?…]["'”’»)\]]*$/.test(txt.replace(/<[^>]*>/g, " ").trim());
+                completa = ok ? "sim" : "CORTADA";
+                cor = ok ? "ok" : "erro";
+            } else {
+                completa = escapeHtml(((d && (d.error || d.mensagem || d.message)) || "sem resposta").toString().slice(0, 120));
+            }
+        } catch (e) {
+            completa = escapeHtml(e.message);
+        }
+        const tempo = Math.round(performance.now() - inicio);
+        linhas.push(`<tr><td>${nome}</td><td align="center">${http}</td><td align="center">${tempo} ms</td><td align="center">${palavras}</td><td class="${cor}">${completa}</td></tr>`);
+        render();
+    }
+    botoes.forEach(btn => btn.disabled = false);
+}
 
 async function testarWorker(nome) {
     const prompt = document.getElementById("prompt").value.trim();
