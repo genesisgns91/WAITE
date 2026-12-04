@@ -70,8 +70,9 @@
     <button onclick="testarWorker('mamoot-gpt-proxy')">Testar mamoot-gpt-proxy</button>
     <button onclick="testarWorker('certificados-groq-proxy')">Testar certificados-gpt-proxy</button>
     <button onclick="testarWorker('gns91-groq-proxy')">Testar gns91-gpt-proxy</button>
-    <button onclick="testarWorker('stok2-groq')">Testar stock2-gpt-proxy</button>
-    <button onclick="testarWorker('almatie-groq')">Testar almatie-groq-proxy</button>
+    <button onclick="testarWorker('stok2-groq')">Testar stock2-groq</button>
+    <button onclick="testarWorker('almatie-groq')">Testar almatie-groq</button>
+    <button onclick="testarWorker('gecamaite-groq')">Testar gecamaite-groq</button>
 </div>
 
 <div id="resultado">
@@ -89,7 +90,8 @@ const WORKERS = {
     "astro2": "https://astro2.genesisgns.workers.dev/",
     "interno": "https://interno.genesisgns.workers.dev/",
     "stok2-groq": "https://groq-stock2.almatie-stock2.workers.dev/",
-    "almatie-groq": "https://almatie-groq.almatie-stock.workers.dev"
+    "almatie-groq": "https://almatie-groq.almatie-stock.workers.dev/",
+    "gecamaite-groq":"https://gecamaite.genesisgns.workers.dev"
 };
 
 async function testarWorker(nome) {
