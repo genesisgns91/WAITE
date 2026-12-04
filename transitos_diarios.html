@@ -18,6 +18,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Astro">
     <script src="abertura.js"></script>
+    <script src="comum.js"></script>
     <link rel="stylesheet" href="estilos.css">
     <script src="icones.js" defer></script>
     <script src="pwa.js" defer></script>
@@ -229,12 +230,12 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/astronomy-engine/astronomy.browser.min.js"></script>
+    <script src="ia.js"></script>
     <script>
         const SIGNOS = ["Áries","Touro","Gêmeos","Câncer","Leão","Virgem","Libra","Escorpião","Sagitário","Capricórnio","Aquário","Peixes"];
         const REGENTES_SIGNOS = { Áries: "Marte", Touro: "Vênus", Gêmeos: "Mercúrio", Câncer: "Lua", Leão: "Sol", Virgem: "Mercúrio", Libra: "Vênus", Escorpião: "Plutão", Sagitário: "Júpiter", Capricórnio: "Saturno", Aquário: "Urano", Peixes: "Netuno" };
         const SIMBOLOS_SIGNOS = ["♈","♉","♊","♋","♌","♍","♎","♏","♐","♑","♒","♓"];
         const SIMBOLOS_PLANETAS = { Sol: "☉", Lua: "☽", Mercúrio: "☿", Vênus: "♀", Marte: "♂", Júpiter: "♃", Saturno: "♄", Urano: "♅", Netuno: "♆", Plutão: "♇", Asc: "ASC", MC: "MC", Dsc: "DSC", Ic: "IC" };
-        const PLANETAS_SEMANA = ["Sol", "Lua", "Marte", "Mercúrio", "Júpiter", "Vênus", "Saturno"];
         const ORDEM_CALDAICA = ["Saturno", "Júpiter", "Marte", "Sol", "Vênus", "Mercúrio", "Lua"];
 
         const PROPRIEDADES_SIGNOS = {
@@ -313,8 +314,8 @@
 
         window.onload = () => {
             const hoje = new Date();
-            document.getElementById('dataTransito').value = hoje.toISOString().split('T')[0];
-            document.getElementById('horaTransito').value = hoje.toTimeString().split(' ')[0].substring(0, 5);
+            document.getElementById('dataTransito').value = dataLocalISO(hoje);
+            document.getElementById('horaTransito').value = horaLocalHHMM(hoje);
             carregarDadosNataisCompartilhados();
             carregarPerfisSalvos();
             executarAnalise();
@@ -403,9 +404,19 @@ function calcularPosicaoPlaneta(nome, dataUtc) {
             return 1;
         }
 
-        function calcularAspecto(g1, g2) {
-            let diff = Math.abs(g1 - g2);
-            if (diff > 180) diff = 360 - diff;
+        // separacaoAngular: distância entre dois graus (0 a 180).
+        function separacaoAngular(g1, g2) {
+            let diff = Math.abs(g1 - g2) % 360;
+            return diff > 180 ? 360 - diff : diff;
+        }
+
+        // g1 = planeta em trânsito, g2 = ponto natal (fixo). g1Depois = posição do
+        // planeta em trânsito um pouco depois (ver HORAS_REF_MOVIMENTO): se a orbe
+        // diminui com o tempo o aspecto é aplicativo; se aumenta, separativo.
+        // Antes o estado era decidido por "g1 > g2", o que não tem relação com o
+        // movimento e marcava aspectos aplicativos como separativos (e vice-versa).
+        function calcularAspecto(g1, g2, g1Depois) {
+            const diff = separacaoAngular(g1, g2);
 
             const aspectos = [
                 { nome: "Conjunção", simbolo: "☌", angulo: 0 },
@@ -420,7 +431,10 @@ function calcularPosicaoPlaneta(nome, dataUtc) {
                 if (orbe <= 2.5) {
                     let estado = "Aplicativo";
                     if (orbe <= 0.3) estado = "Exato";
-                    else if (g1 > g2) estado = "Separativo";
+                    else if (typeof g1Depois === 'number') {
+                        const orbeDepois = Math.abs(separacaoAngular(g1Depois, g2) - asp.angulo);
+                        if (orbeDepois > orbe) estado = "Separativo";
+                    }
 
                     return {
                         nome: asp.nome,
@@ -460,6 +474,7 @@ function calcularPosicaoPlaneta(nome, dataUtc) {
             Júpiter: 0.083, Saturno: 0.034, Urano: 0.012, Netuno: 0.006, Plutão: 0.004
         };
         const ORBE_MAXIMA_TRANSITO = 2.5; // mesmo valor usado como limite em calcularAspecto()
+        const HORAS_REF_MOVIMENTO = 6;    // intervalo usado para medir o sentido do movimento
 
         function estimarPeriodoTransito(planetaTransitante, orbeAtual, estadoAspecto, dataBaseUtc) {
             const v = VELOCIDADE_MEDIA_DIARIA[planetaTransitante];
@@ -484,9 +499,12 @@ function calcularPosicaoPlaneta(nome, dataUtc) {
             return { dataEntrada, dataSaida, diasRestantes: diasAteSair, duracaoTotalDias };
         }
 
+        // O deslocamento pelo fuso já é aplicado aqui; por isso a data é formatada
+        // em UTC (antes o navegador aplicava o fuso dele por cima, e datas perto da
+        // meia-noite saíam com um dia a menos).
         function formatarDataCurta(data, fusoHoras) {
             const ajustada = new Date(data.getTime() + (fusoHoras || 0) * 3600000);
-            return ajustada.toLocaleDateString('pt-BR');
+            return ajustada.toLocaleDateString('pt-BR', { timeZone: 'UTC' });
         }
 
         // Texto pronto para exibir em cada card de trânsito, informando de que
@@ -640,6 +658,10 @@ function calcularPosicaoPlaneta(nome, dataUtc) {
             // Posições Atual
             const planetasHoje = {};
             listaP.forEach(p => { planetasHoje[p] = calcularPosicaoPlaneta(p, utcAtual); });
+            // posições um pouco depois, para saber se cada aspecto está se formando ou se desfazendo
+            const utcDepois = new Date(utcAtual.getTime() + HORAS_REF_MOVIMENTO * 3600000);
+            const planetasDepois = {};
+            listaP.forEach(p => { planetasDepois[p] = calcularPosicaoPlaneta(p, utcDepois); });
 
             // Roda Astrológica Integrada
             desenharRodaAstrologica(planetasNatais, planetasHoje, angulosNatais.casas);
@@ -700,7 +722,7 @@ function calcularPosicaoPlaneta(nome, dataUtc) {
             document.getElementById('solCasaVal').innerText = `Casa ${casaSolNatal} Natal`;
             document.getElementById('solRegenteCasaVal').innerText = regenteCasaSol;
             const aspectosSolHoje = listaP.concat(["Asc","MC"]).map(pNatal => {
-                const asp=calcularAspecto(planetasHoje["Sol"],planetasNatais[pNatal]);
+                const asp=calcularAspecto(planetasHoje["Sol"],planetasNatais[pNatal],planetasDepois["Sol"]);
                 return asp ? `${asp.nome} ${pNatal} (${asp.orbeFormat})` : null;
             }).filter(Boolean);
             document.getElementById('solExplicacaoTexto').innerHTML =
@@ -723,7 +745,7 @@ function calcularPosicaoPlaneta(nome, dataUtc) {
 
             let htmlLuaAspectos = "";
             listaP.concat(["Asc","MC"]).forEach(pNatal => {
-                let asp = calcularAspecto(planetasHoje["Lua"], planetasNatais[pNatal]);
+                let asp = calcularAspecto(planetasHoje["Lua"], planetasNatais[pNatal], planetasDepois["Lua"]);
                 if (asp) {
                     let numCasa = (["Asc","MC","Dsc","Ic"].includes(pNatal)) ? "Ângulo Estrutural" : `Casa ${acharCasa(planetasNatais[pNatal], angulosNatais.casas)}`;
                     let idIa = `ia-lua-${pNatal}`;
@@ -763,7 +785,7 @@ function calcularPosicaoPlaneta(nome, dataUtc) {
 
             planetasTransitantes.forEach(pHoje => {
                 alvos.forEach(pNatal => {
-                    let asp = calcularAspecto(planetasHoje[pHoje], planetasNatais[pNatal]);
+                    let asp = calcularAspecto(planetasHoje[pHoje], planetasNatais[pNatal], planetasDepois[pHoje]);
                     if (asp && asp.orbeVal <= 2.0) {
                         let casaTrans = acharCasa(planetasHoje[pHoje], angulosNatais.casas);
                         let casaNatalAtiv = (["Asc","MC","Dsc","Ic"].includes(pNatal)) ? "Ângulo Estrutural" : `Casa ${acharCasa(planetasNatais[pNatal], angulosNatais.casas)}`;
@@ -1041,10 +1063,8 @@ function desenharRodaAstrologica(natal, hoje, casas) {
             }
         }
 
-        // --- GERADOR DE LEITURA IA & SÍNTESE DE VOZ ---
 // --- GERADOR DE LEITURA IA & SÍNTESE DE VOZ ---
-// A leitura é enviada ao mesmo proxy real usado em revolucao_solar.html.
-// Não existe mais setTimeout nem texto simulado.
+// As chamadas passam por AstroIA.chamar (ia.js), o mesmo cliente das outras telas.
 const DIRETRIZ_TOM_IA_TRANSITOS = `Escreva com profundidade filosófica e psicológica, atento às camadas simbólicas, aos padrões ocultos por trás dos acontecimentos e ao significado mais profundo por trás das tendências do momento — como uma leitura séria, intuitiva e madura. NÃO cite nomes de escolas de pensamento, tradições, sistemas ou termos técnicos de nenhuma linha teórica específica; o foco deve estar inteiramente na pessoa e na energia analisada, com linguagem natural e envolvente.
     NÃO escreva introduções, saudações, contextualizações iniciais ou frases como "vamos analisar" — a primeira frase já deve estar dentro do assunto central do tema, sem nenhum preâmbulo antes disso.
     NÃO use títulos, cabeçalhos ou listas numeradas visíveis no texto final — apenas parágrafos corridos.
@@ -1097,66 +1117,6 @@ async function alternarAnaliseIABloco(tipo, botao) {
     await gerarAnaliseIABloco(tipo);
 }
 
-// ==========================================
-// WORKERS DE IA COM FALLBACK (mesmo padrão do tarot.html)
-// ==========================================
-// Antes, as duas funções de IA desta página chamavam SOMENTE
-// "astro-gns-proxy.genesisgns.workers.dev" direto. Se esse worker específico
-// estivesse sobrecarregado ("high demand"), o erro aparecia na hora, sem
-// tentar os outros dois workers do Cloudflare que o projeto já mantém. Agora
-// as três URLs são tentadas em sequência antes de mostrar erro ao usuário.
-const PROXIES_WORKERS_TRANSITOS = [
-    "https://certificados-groq-proxy.genesisgns.workers.dev/",
-    "https://gns91-groq-proxy.genesisgns.workers.dev/",
-    "https://forzion-gpt-proxy.genesisgns.workers.dev/",
-    "https://mamoot-gpt-proxy.genesisgns.workers.dev/",
-    "https://astro-gns-proxy.genesisgns.workers.dev/",
-    "https://shiny-sky-21dd.genesisgns.workers.dev/",
-    "https://astro2.genesisgns.workers.dev/",
-    "https://interno.genesisgns.workers.dev/"
-];
-
-// aoTentar(n) é chamado antes de cada tentativa (n = 1..8), para exibir em
-// qual worker a consulta está no momento. Falhas intermediárias são
-// silenciosas — só se TODOS os workers falharem é que um erro é lançado.
-async function chamarProxyIAComFallback(promptText, aoTentar) {
-    let ultimoErro = null;
-    for (let i = 0; i < PROXIES_WORKERS_TRANSITOS.length; i++) {
-        if (typeof aoTentar === 'function') {
-            try { aoTentar(i + 1); } catch (e) { /* ignora erro de UI */ }
-        }
-        const proxyUrl = PROXIES_WORKERS_TRANSITOS[i];
-        try {
-            const response = await fetch(proxyUrl, {
-                method: 'POST',
-                cache: 'no-store',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ prompt: promptText })
-            });
-
-            // Lê o corpo como texto primeiro (funciona tanto se for JSON válido
-            // quanto se o worker/Cloudflare responder com HTML/texto puro de erro),
-            // e só então tenta interpretar como JSON — assim o motivo real do erro
-            // (status HTTP + mensagem do worker) nunca fica escondido atrás de um
-            // "Sem resposta" genérico.
-            const corpoTexto = await response.text();
-            let data = null;
-            try { data = JSON.parse(corpoTexto); } catch (e) { /* corpo não é JSON */ }
-
-            if (response.ok && data && data.resposta) {
-                return data.resposta;
-            }
-
-            const motivo = (data && (data.error || data.message)) || corpoTexto || 'resposta vazia';
-            ultimoErro = `${proxyUrl.replace('https://','').split('.')[0]}: HTTP ${response.status} — ${String(motivo).slice(0, 200)}`;
-        } catch (err) {
-            ultimoErro = `${proxyUrl.replace('https://','').split('.')[0]}: ${err.message}`;
-        }
-        // Falha silenciosa: segue para o próximo worker sem avisar a pessoa.
-    }
-    throw new Error(ultimoErro || 'Nenhum dos serviços de IA respondeu no momento.');
-}
-
 async function gerarAnaliseIABloco(tipo) {
     const ids={panorama:'iaPanorama',dia:'iaDia',elementos:'iaElementos',ritmos:'iaRitmos',polaridades:'iaPolaridades',sol:'iaSol',lua:'iaLua',ativacoes:'iaAtivacoes',convergencia:'iaConvergencia',sintese:'iaSintese'};
     const painel=document.getElementById(ids[tipo]);
@@ -1170,14 +1130,16 @@ ${resumoContextoIA()}
 
 ${DIRETRIZ_TOM_IA_TRANSITOS}`;
     try {
-        const resposta = await chamarProxyIAComFallback(promptText, (n) => {
-            painel.innerHTML = `<em>Consultando a inteligência astrológica (...${n})</em>`;
+        const resposta = await AstroIA.chamar(promptText, {
+            aoTentar: (n, continuando) => {
+                painel.innerHTML = `<em>Consultando a inteligência astrológica (...${n}${continuando ? ', completando o texto' : ''})</em>`;
+            }
         });
-        painel.innerHTML=`<p><strong>✨ Interpretação IA:</strong></p>${resposta}`;
+        painel.innerHTML=`<p><strong>✨ Interpretação IA:</strong></p>${AstroIA.paraHtml(resposta)}`;
         painel.dataset.carregado='1';
     } catch(err) {
         console.error('Erro na análise IA:',err);
-        painel.innerHTML=`<p style="color:var(--fogo);"><strong>Erro:</strong> ${err.message}</p>`;
+        painel.innerHTML=`<p style="color:var(--fogo);"><strong>Erro:</strong> ${escaparHtml(err.message)}</p>`;
     }
 }
 
@@ -1200,13 +1162,15 @@ async function gerarLeituraIA(astroTransito, alvoNatal, casa, idPainel) {
     ${DIRETRIZ_TOM_IA_TRANSITOS}`;
 
     try {
-        const resposta = await chamarProxyIAComFallback(promptText, (n) => {
-            painel.innerHTML = `<em>Consultando a inteligência astrológica (...${n})</em>`;
+        const resposta = await AstroIA.chamar(promptText, {
+            aoTentar: (n, continuando) => {
+                painel.innerHTML = `<em>Consultando a inteligência astrológica (...${n}${continuando ? ', completando o texto' : ''})</em>`;
+            }
         });
-        painel.innerHTML = `<p><strong>✨ Interpretação Iniciática IA:</strong></p>${resposta}`;
+        painel.innerHTML = `<p><strong>✨ Interpretação Iniciática IA:</strong></p>${AstroIA.paraHtml(resposta)}`;
     } catch (err) {
         console.error('Erro na leitura de IA dos trânsitos:', err);
-        painel.innerHTML = `<p style="color:var(--fogo);"><strong>Erro:</strong> ${err.message}</p>`;
+        painel.innerHTML = `<p style="color:var(--fogo);"><strong>Erro:</strong> ${escaparHtml(err.message)}</p>`;
     }
 }
 
@@ -1285,36 +1249,6 @@ async function gerarLeituraIA(astroTransito, alvoNatal, casa, idPainel) {
             carregarPerfisSalvos();
         }
 
-        // ==========================================
-        // LIMPAR CACHE TÉCNICO (mesmo padrão das outras telas do app)
-        // ==========================================
-        // Os "Perfis Guardados" (localStorage) não são tocados por esta função —
-        // ela apenas força o Service Worker a buscar a versão mais recente dos
-        // arquivos do app (HTML, CSS, ícones).
-        async function limparCacheDoApp() {
-            const confirmou = confirm(
-                'Isso vai limpar o cache técnico do app e recarregar a página, para ' +
-                'garantir que você veja a versão mais recente.\n\n' +
-                'Seus Perfis Guardados NÃO serão apagados — ficam guardados em outro ' +
-                'lugar, separado desse cache.\n\nContinuar?'
-            );
-            if (!confirmou) return;
-
-            try {
-                if ('serviceWorker' in navigator) {
-                    const registros = await navigator.serviceWorker.getRegistrations();
-                    await Promise.all(registros.map((registro) => registro.unregister()));
-                }
-                if ('caches' in window) {
-                    const chaves = await caches.keys();
-                    await Promise.all(chaves.map((chave) => caches.delete(chave)));
-                }
-            } catch (err) {
-                console.warn('Erro ao limpar cache técnico:', err);
-            }
-
-            window.location.href = window.location.pathname + '?atualizado=' + Date.now();
-        }
     </script>
     <nav class="bottom-tabbar" aria-label="Navegação principal">
         <a href="index.html" class="bottom-tab" aria-label="Mapa Natal" title="Mapa Natal">
