@@ -2,11 +2,18 @@
  * ASTRO — ABERTURA DO APLICATIVO
  * ---------------------------------------------------------------------------
  * "O despertar do cosmos" (~3,9 s):
- *   1. o céu se acende: estrelas surgem e uma semente de luz pulsa no centro;
- *   2. órbitas, o anel zodiacal e um hexagrama se desenham, e planetas começam a girar;
- *   3. a lua da marca é traçada num único gesto; a estrela nasce com um clarão;
+ *   1. continua a tela de abertura do sistema: o mesmo fundo (COR_SPLASH) e a
+ *      mesma marca (lua + estrela), no centro e no tamanho do ícone;
+ *   2. o fundo liso se abre no céu; a marca sobe até o seu lugar enquanto
+ *      órbitas, o anel zodiacal e um hexagrama se desenham ao redor dela;
+ *   3. a estrela pulsa com um clarão;
  *   4. ASTRO se revela letra por letra;
  *   5. o céu acelera e vira um portal: o app aparece atravessando as estrelas.
+ *
+ * Sincronia com o ícone: os ícones (icon-*.png, apple-touch-icon.png) são
+ * gerados com os mesmos desenhos e estilos da marca abaixo, sobre COR_SPLASH,
+ * que também é o "background_color" do manifest.json. Ao trocar a cor ou a
+ * marca, gere os ícones de novo e atualize o manifest.
  *
  * Quando aparece: na primeira abertura de cada sessão, no celular (tela estreita)
  * ou quando o app está instalado. Toque na tela para pular.
@@ -35,6 +42,12 @@
     try { sessionStorage.setItem('astro_abertura', '1'); } catch (e) {}
 
     var reduzido = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // Fundo da tela de abertura do Android (= background_color do manifest e
+    // fundo dos ícones) e largura, em px, com que a lua aparece nela: no
+    // Android 12+ o ícone ocupa 240dp e a lua foi desenhada com 46% dele.
+    var COR_SPLASH = '#0c102f';
+    var LUA_NO_SPLASH = 240 * 0.46;
     var SAIDA = 3300;          // início do "portal" (ms)
     var FIM = 3950;            // remoção definitiva (ms)
     if (reduzido) { SAIDA = 1300; FIM = 1800; }
@@ -69,7 +82,7 @@
         '<svg class="ab-svg" viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg">' +
         '<defs>' +
         '<linearGradient id="ab-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6d38b"/><stop offset="1" stop-color="#ad90f5"/></linearGradient>' +
-        '<filter id="ab-brilho" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>' +
+        '<filter id="ab-brilho" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>' +
         '<linearGradient id="ab-fl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff6d8"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>' +
         '</defs>' +
         '<g class="ab-zodiaco">' +
@@ -85,8 +98,7 @@
         '<g class="ab-planeta p2"><circle cx="200" cy="108" r="2" fill="#c9b3ff"/></g>' +
         '<g class="ab-planeta p3"><circle cx="200" cy="78" r="3" fill="#e3b361"/></g>' +
         '<g class="ab-planeta p4"><circle cx="200" cy="48" r="2.2" fill="#9fb0ff"/></g>' +
-        '<circle cx="200" cy="200" r="2.4" class="ab-semente"/>' +
-        '<g transform="translate(200 200) scale(5) translate(-15.5 -16)">' +
+        '<g class="ab-marca" transform="translate(200 200) scale(5) translate(-15.5 -16)">' +
         '<path d="' + MARCA_LUA + '" class="ab-lua-miolo"/>' +
         '<path d="' + MARCA_LUA + '" pathLength="1" class="ab-lua-traco" filter="url(#ab-brilho)"/>' +
         '<g class="ab-estrela"><path d="' + MARCA_ESTRELA + '" fill="url(#ab-g)" filter="url(#ab-brilho)"/></g>' +
@@ -125,7 +137,7 @@
         '#astro-abertura.ab-saindo{animation:ab-some .65s cubic-bezier(.5,0,.3,1) forwards}',
         '#astro-abertura *{box-sizing:border-box}',
         '.ab-estrelas{position:absolute;inset:0;width:100%;height:100%}',
-        '.ab-negro{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;animation:ab-negro 1.2s ease-out .1s both}',
+        '.ab-negro{position:absolute;inset:0;background:' + COR_SPLASH + ';opacity:0;pointer-events:none;animation:ab-negro 1.1s ease-in-out .15s both}',
         '.ab-aurora{position:absolute;border-radius:50%;filter:blur(48px);opacity:.55;will-change:transform}',
         '.ab-a1{width:90vmax;height:60vmax;left:-35vmax;top:-22vmax;background:radial-gradient(closest-side,rgba(124,147,255,.45),transparent);animation:ab-deriva 9s ease-in-out infinite alternate}',
         '.ab-a2{width:80vmax;height:55vmax;right:-30vmax;bottom:-20vmax;background:radial-gradient(closest-side,rgba(155,110,230,.42),transparent);animation:ab-deriva 11s ease-in-out infinite alternate-reverse}',
@@ -153,12 +165,10 @@
         '.ab-planeta.p2{animation:ab-gira-inv 11s linear 1.3s infinite,ab-surge .6s ease-out 1.3s forwards}',
         '.ab-planeta.p3{animation:ab-gira 16s linear 1.4s infinite,ab-surge .6s ease-out 1.4s forwards}',
         '.ab-planeta.p4{animation:ab-gira-inv 22s linear 1.5s infinite,ab-surge .6s ease-out 1.5s forwards}',
-        /* semente de luz */
-        '.ab-semente{fill:#fff;filter:drop-shadow(0 0 6px #fff) drop-shadow(0 0 14px #bda4ff);animation:ab-semente 1.5s ease-in-out .2s both}',
-        /* a marca */
-        '.ab-lua-miolo{fill:rgba(155,128,234,.16);animation:ab-surge .9s ease-out 1.75s both}',
-        '.ab-lua-traco{fill:none;stroke:url(#ab-g);stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:0;animation:ab-traco-lua 1.15s cubic-bezier(.45,0,.2,1) 1s both}',
-        '.ab-estrela{transform-box:fill-box;transform-origin:center;animation:ab-nasce .9s cubic-bezier(.2,1.4,.4,1) 1.95s both}',
+        /* a marca: já visível no primeiro quadro, igual ao ícone */
+        '.ab-lua-miolo{fill:rgba(155,128,234,.16)}',
+        '.ab-lua-traco{fill:none;stroke:url(#ab-g);stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}',
+        '.ab-estrela{transform-box:fill-box;transform-origin:center;animation:ab-pulsa .9s cubic-bezier(.3,1.3,.5,1) 1.95s both}',
         '.ab-onda{fill:none;stroke:rgba(255,226,160,.9);stroke-width:1.6;transform-box:view-box;opacity:0;animation:ab-onda 1.1s ease-out 2s forwards}',
         '.ab-clarao{stroke:url(#ab-fl);stroke-width:1.4;transform-box:view-box;opacity:0}',
         '.ab-cl-h{animation:ab-clarao-h .9s ease-out 1.98s both}.ab-cl-v{animation:ab-clarao-v .9s ease-out 1.98s both}',
@@ -172,12 +182,10 @@
         '.ab-meteoro::after{content:"";position:absolute;right:-2px;top:-2px;width:5px;height:5px;border-radius:50%;background:#fff;box-shadow:0 0 10px 3px rgba(255,236,190,.9)}',
         /* quadros-chave */
         '@keyframes ab-traco{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}',
-        '@keyframes ab-traco-lua{0%{stroke-dashoffset:1;opacity:0}2%{opacity:1}100%{stroke-dashoffset:0;opacity:1}}',
         '@keyframes ab-surge{from{opacity:0}to{opacity:1}}',
         '@keyframes ab-gira{to{transform:rotate(360deg)}}',
         '@keyframes ab-gira-inv{to{transform:rotate(-360deg)}}',
-        '@keyframes ab-semente{0%{opacity:0;transform:scale(.2)}30%{opacity:1;transform:scale(1.8)}60%{opacity:.85;transform:scale(1)}100%{opacity:0;transform:scale(.6)}}',
-        '@keyframes ab-nasce{0%{opacity:0;transform:scale(0) rotate(-120deg)}60%{opacity:1;transform:scale(1.5) rotate(10deg)}100%{opacity:1;transform:scale(1) rotate(0)}}',
+        '@keyframes ab-pulsa{0%{transform:scale(1) rotate(0)}45%{transform:scale(1.55) rotate(18deg)}100%{transform:scale(1) rotate(0)}}',
         '@keyframes ab-onda{0%{opacity:.95;transform:scale(.25)}100%{opacity:0;transform:scale(7.5)}}',
         '@keyframes ab-clarao-h{0%{opacity:0;transform:scaleX(0)}35%{opacity:1;transform:scaleX(1.25)}100%{opacity:0;transform:scaleX(.6)}}',
         '@keyframes ab-clarao-v{0%{opacity:0;transform:scaleY(0)}35%{opacity:1;transform:scaleY(1.25)}100%{opacity:0;transform:scaleY(.6)}}',
@@ -193,7 +201,7 @@
         /* movimento reduzido: tudo parado, só um fade */
         '#astro-abertura.ab-reduzido{animation:ab-entra .5s ease both}',
         '#astro-abertura.ab-reduzido *{animation:none!important}',
-        '#astro-abertura.ab-reduzido .ab-meteoro,#astro-abertura.ab-reduzido .ab-onda,#astro-abertura.ab-reduzido .ab-clarao,#astro-abertura.ab-reduzido .ab-semente,#astro-abertura.ab-reduzido .ab-pular{display:none}',
+        '#astro-abertura.ab-reduzido .ab-meteoro,#astro-abertura.ab-reduzido .ab-onda,#astro-abertura.ab-reduzido .ab-clarao,#astro-abertura.ab-reduzido .ab-pular{display:none}',
         '#astro-abertura.ab-reduzido .ab-planeta{opacity:1}'
     ].join('');
 
@@ -210,6 +218,30 @@
     var pai = document.documentElement;
     pai.appendChild(estilo);
     pai.appendChild(raiz);
+
+    /* ---------- continuidade com a tela de abertura do sistema ----------
+     * O bloco central começa deslocado/escalado de modo que a lua fique no
+     * centro da tela e com a largura que tem no ícone; depois desliza até a
+     * posição normal. A origem da transformação é o centro da lua, então ela
+     * não "salta" no primeiro quadro. */
+    if (!reduzido && typeof document.documentElement.animate === 'function') {
+        try {
+            var centro = raiz.querySelector('.ab-centro');
+            var lua = raiz.querySelector('.ab-lua-traco');
+            var rc = centro.getBoundingClientRect();
+            var rl = lua.getBoundingClientRect();
+            if (rl.width > 0) {
+                var mx = rl.left + rl.width / 2, my = rl.top + rl.height / 2;
+                var esc = Math.max(0.5, Math.min(2, LUA_NO_SPLASH / rl.width));
+                var dx = window.innerWidth / 2 - mx, dy = window.innerHeight / 2 - my;
+                var origem = (mx - rc.left) + 'px ' + (my - rc.top) + 'px';
+                centro.animate([
+                    { transformOrigin: origem, transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + esc + ')' },
+                    { transformOrigin: origem, transform: 'translate(0,0) scale(1)' }
+                ], { duration: 1250, delay: 150, easing: 'cubic-bezier(.55,0,.2,1)', fill: 'backwards' });
+            }
+        } catch (e) { /* sem continuidade: a animação segue normal */ }
+    }
 
     // a fonte do título pode chegar depois; pede cedo (não bloqueia nada)
     try { if (document.fonts && document.fonts.load) document.fonts.load('600 1em Cinzel'); } catch (e) {}
