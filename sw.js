@@ -14,7 +14,7 @@
  * Para publicar uma versão nova, basta trocar VERSAO abaixo.
  * ---------------------------------------------------------------------------
  */
-const VERSAO = 'v15';
+const VERSAO = 'v16';
 const CACHE_SHELL = `astro-shell-${VERSAO}`;
 const CACHE_IMG = 'astro-img-v1';      // persiste entre versões (cartas são grandes)
 const CACHE_CDN = 'astro-cdn-v1';
@@ -25,8 +25,8 @@ const SHELL = [
   './', './index.html', './revolucao_solar.html', './transitos_diarios.html', './tarot.html',
   './estilos.css', './icones.js', './pwa.js', './abertura.js', './comum.js', './ia.js', './mapa_comum.js',
   './manifest.json',
-  './icon-192.png', './icon-512.png', './icon-maskable-192.png', './icon-maskable-512.png',
-  './icon-monochrome-512.png', './apple-touch-icon.png', './favicon.ico', './favicon.svg', './favicon-32.png'
+  './icon-192.png?v=2', './icon-512.png?v=2', './icon-maskable-192.png?v=2', './icon-maskable-512.png?v=2',
+  './icon-monochrome-512.png', './apple-touch-icon.png?v=2', './favicon.ico', './favicon.svg', './favicon-32.png'
 ];
 
 const HOSTS_CDN = ['cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com', 'www.gstatic.com'];
